@@ -348,11 +348,11 @@
         "t3code-nightly": "t3code-nightly"
       },
       "locked": {
-        "lastModified": 1795993769,
-        "narHash": "sha256-+kR90gdU1qfkTIZBKsFhvmV5rVUwR/nTnNNB0wKxOiA=",
+        "lastModified": 1795996371,
+        "narHash": "sha256-lYh5lybAlwgUf5ZqN2qqoDOLNgnFZPkP7TjDanTMjWI=",
         "owner": "PJalv",
         "repo": "nix-ai",
-        "rev": "60dcbc673af1c9f7bb11a3e04070346f588be6c1",
+        "rev": "a1e0cdfa8236a11cf2a071199c008a566739851f",
         "type": "github"
       },
       "original": {
