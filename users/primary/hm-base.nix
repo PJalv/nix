@@ -4,7 +4,10 @@
   machine ? "desktop",
   ...
 }: {
-  aiAgents.enable = true;
+  aiAgents = {
+    enable = true;
+    tools.grokBot.enable = machine != "server";
+  };
 
   home.packages = with pkgs; [
     lazygit
