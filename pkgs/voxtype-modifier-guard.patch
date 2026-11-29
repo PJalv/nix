@@ -1,7 +1,7 @@
 diff --git a/src/daemon.rs b/src/daemon.rs
 --- a/src/daemon.rs
 +++ b/src/daemon.rs
-@@ -1613,6 +1613,12 @@
+@@ -2175,6 +2175,12 @@
          // ever apply to a recording that was live, or already requested,
          // when it was issued (#606).
          discard_stale_cancel(self.start_request);
@@ -11,9 +11,9 @@ diff --git a/src/daemon.rs b/src/daemon.rs
 +        if self.config.output.wait_for_modifier_release {
 +            tokio::task::spawn_blocking(crate::output::modifier_guard::prewarm);
 +        }
-         match audio::create_capture(&self.config.audio) {
-             Ok(mut capture) => match capture.start().await {
-                 Ok(chunk_rx) => {
+         #[cfg(test)]
+         let capture = match self.history_test_capture.take() {
+             Some(capture) => Ok(capture),
 diff --git a/src/output/modifier_guard.rs b/src/output/modifier_guard.rs
 --- a/src/output/modifier_guard.rs
 +++ b/src/output/modifier_guard.rs
