@@ -32,7 +32,8 @@ Home Manager module set for the user environment. This directory is mostly a col
 ## Flow
 
 1. **Module import layer**
-   - The parent HM config imports these files and passes in context such as `pkgs`, `inputs`, `config`, `lib`, `dotfilesDir`, `machine`, and `username`.
+   - `users/primary/hm-base.nix` imports the shell-oriented modules in all boot modes. `users/primary/hm-desktop.nix` imports the graphical modules only for graphical host configurations and the desktop specialisation.
+   - The parent HM config passes context such as `pkgs`, `inputs`, `config`, `lib`, `dotfilesDir`, `machine`, and `username`.
    - Most modules are thin wrappers around NixOS/HM options with a small amount of local logic.
 
 2. **Asset resolution**
@@ -42,7 +43,8 @@ Home Manager module set for the user environment. This directory is mostly a col
    - `ghostty.nix` writes both Ghostty config and GTK tabbar CSS.
 
 3. **Session startup and runtime flow**
-   - Hyprland starts the Wayland session, sets env vars, sources monitor/workspace files, and launches session services (`copyq`, `wl-paste`, `mako`, `waybar`, `nm-applet`, `fusuma`, wallpaper loader, portal refresh).
+   - Hyprland starts the Wayland session, sets env vars, sources monitor/workspace files, and launches session services (`copyq`, `wl-paste`, `waybar`, `nm-applet`, `fusuma`, wallpaper loader, portal refresh).
+   - Hokum starts through D-Bus on the first notification. The graphical NixOS profile registers its package and user unit; `hm-desktop.nix` supplies a notification-only configuration.
    - Hypridle listens for inactivity and locks/suspends through Hyprlock and systemd suspend.
    - Hyprlock presents the wallpaper background, date, time, and password input.
 
@@ -58,7 +60,7 @@ Home Manager module set for the user environment. This directory is mostly a col
 ## Integration
 
 - **Hyprland ecosystem**
-  - `hyprland.nix` integrates with: `ghostty`, `rofi`, `thunar`, `copyq`, `wl-paste`, `cliphist`, `mako`, `waybar`, `chromium-browser`, `vesktop`, `spotify`, `emote`, `hyprlock`, `fusuma`, `nm-applet`, `grim`, `slurp`, `pactl`, `brightnessctl`, `playerctl`, `hyprctl`.
+  - `hyprland.nix` integrates with: `ghostty`, `rofi`, `thunar`, `copyq`, `wl-paste`, `cliphist`, `waybar`, `chromium-browser`, `vesktop`, `spotify`, `emote`, `hyprlock`, `fusuma`, `nm-applet`, `grim`, `slurp`, `pactl`, `brightnessctl`, `playerctl`, `hyprctl`.
 - **Lock / idle / session management**
   - `hypridle.nix` depends on `hyprlock` and `systemctl suspend-then-hibernate`.
   - `hyprlock.nix` depends on the pinned dotfiles repo for wallpaper assets.
@@ -77,6 +79,11 @@ Home Manager module set for the user environment. This directory is mostly a col
 
 ## File-level summary
 
+- `voxtype.nix` — resident Vulkan Whisper dictation with measured flash-attention gains, Shift+Insert paste with a 5 ms pre-paste delay, an observed-GPU startup check, and a manual switch to the preserved local Whistle service.
+- `whistle-package.nix` — pinned Needle shared library and Whistle model with a Python adapter launcher.
+- `scripts/whistle-server.py` — loopback OpenAI-compatible transcription adapter with overlapping chunks for long audio.
+- `scripts/test-whistle-server.py` — WAV validation, multipart parsing, chunk coverage, and overlap regression tests.
+- `scripts/whistle.md` — dictation test instructions, limitations, backend switching, and initial deployment rollback.
 - `entries.nix` — desktop entry for STM32CubeMX.
 - `hyprland.nix` — core Wayland compositor config, keybinds, startup, window rules, machine-specific monitor/session setup.
 - `hyprlock.nix` — lock screen config with pinned wallpaper and clock/date widgets.

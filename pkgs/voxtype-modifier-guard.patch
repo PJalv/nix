@@ -1,0 +1,175 @@
+diff --git a/src/daemon.rs b/src/daemon.rs
+--- a/src/daemon.rs
++++ b/src/daemon.rs
+@@ -1613,6 +1613,12 @@
+         // ever apply to a recording that was live, or already requested,
+         // when it was issued (#606).
+         discard_stale_cancel(self.start_request);
++        // Open keyboard devices for the output modifier guard while the user
++        // speaks, so the paste path does not pay for device enumeration.
++        #[cfg(target_os = "linux")]
++        if self.config.output.wait_for_modifier_release {
++            tokio::task::spawn_blocking(crate::output::modifier_guard::prewarm);
++        }
+         match audio::create_capture(&self.config.audio) {
+             Ok(mut capture) => match capture.start().await {
+                 Ok(chunk_rx) => {
+diff --git a/src/output/modifier_guard.rs b/src/output/modifier_guard.rs
+--- a/src/output/modifier_guard.rs
++++ b/src/output/modifier_guard.rs
+@@ -12,14 +12,76 @@
+ //! errors): the guard becomes `Disabled` and `wait_for_release` returns
+ //! immediately so output proceeds as before.
+ //!
+-//! Re-enumerated on every output call so hotplug (Bluetooth keyboards plugged
+-//! in mid-session) is handled implicitly without needing inotify watchers in
+-//! the output path.
++//! Opening input devices is expensive, so keyboards are cached across output
++//! calls. The cache is rebuilt when event node names change or a device query
++//! fails. The daemon prewarms it while recording to keep output responsive.
+ 
+ use evdev::{AttributeSet, Device, KeyCode as Key};
++use std::ffi::OsString;
+ use std::path::{Path, PathBuf};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Arc, Mutex};
+ use std::time::{Duration, Instant};
+ 
++/// Cached keyboard devices, keyed by the sorted list of event node names.
++static CACHE: Mutex<Option<(Vec<OsString>, Arc<Vec<Device>>)>> = Mutex::new(None);
++/// Set when a cached device fails a key-state query (likely unplugged).
++static STALE: AtomicBool = AtomicBool::new(false);
++
++fn event_node_names() -> std::io::Result<Vec<OsString>> {
++    let mut names: Vec<OsString> = std::fs::read_dir("/dev/input")?
++        .flatten()
++        .map(|e| e.file_name())
++        .filter(|n| n.to_str().map(|n| n.starts_with("event")).unwrap_or(false))
++        .collect();
++    names.sort();
++    Ok(names)
++}
++
++fn open_keyboards(names: &[OsString]) -> Vec<Device> {
++    // Keep upstream's parallel device scan when rebuilding the cache.
++    std::thread::scope(|scope| {
++        let handles: Vec<_> = names
++            .iter()
++            .map(|name| {
++                scope.spawn(move || open_keyboard(&PathBuf::from("/dev/input").join(name)))
++            })
++            .collect();
++        handles
++            .into_iter()
++            .filter_map(|handle| handle.join().ok().flatten())
++            .collect()
++    })
++}
++
++/// Return the cached keyboards, rebuilding the cache if the device set changed.
++fn cached_keyboards() -> std::io::Result<Arc<Vec<Device>>> {
++    let names = event_node_names()?;
++    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
++    let stale = STALE.swap(false, Ordering::SeqCst);
++    if let Some((cached_names, devices)) = cache.as_ref() {
++        if !stale && *cached_names == names {
++            return Ok(devices.clone());
++        }
++    }
++    let devices = Arc::new(open_keyboards(&names));
++    *cache = Some((names, devices.clone()));
++    Ok(devices)
++}
++
++/// Open and cache keyboard devices ahead of output (call off the async runtime).
++pub fn prewarm() {
++    let start = Instant::now();
++    match cached_keyboards() {
++        Ok(devices) => tracing::debug!(
++            count = devices.len(),
++            elapsed_ms = start.elapsed().as_millis() as u64,
++            "modifier_guard: keyboard cache ready"
++        ),
++        Err(e) => tracing::debug!(error = %e, "modifier_guard: prewarm failed"),
++    }
++}
++
+ /// Modifier keys whose presence we treat as "do not type yet". All of these
+ /// are routinely combined with letter keys to form compositor or application
+ /// keybindings.
+@@ -37,7 +99,7 @@
+ /// Snapshot-based modifier-state checker.
+ pub enum ModifierGuard {
+     /// At least one keyboard event device is readable; modifier checks are live.
+-    Active { devices: Vec<Device> },
++    Active { devices: Arc<Vec<Device>> },
+     /// No readable keyboard devices (typically: user not in the `input` group).
+     /// All checks short-circuit to "no modifier held" so output proceeds.
+     Disabled,
+@@ -55,8 +117,8 @@
+     /// that users without `input` group membership get the same behavior they
+     /// had before this feature existed.
+     pub fn new() -> Self {
+-        let entries = match std::fs::read_dir("/dev/input") {
+-            Ok(e) => e,
++        let devices = match cached_keyboards() {
++            Ok(d) => d,
+             Err(e) => {
+                 tracing::debug!(
+                     error = %e,
+@@ -67,37 +129,6 @@
+             }
+         };
+ 
+-        let paths: Vec<PathBuf> = entries
+-            .flatten()
+-            .map(|entry| entry.path())
+-            .filter(|path| {
+-                path.file_name()
+-                    .and_then(|n| n.to_str())
+-                    .is_some_and(|n| n.starts_with("event"))
+-            })
+-            .collect();
+-
+-        // Opening an event device costs 10-35 ms on some laptops (the evdev
+-        // crate queries name, capabilities and axes up front), and this runs
+-        // before every output. One thread per device makes the scan as slow
+-        // as the slowest device instead of the sum of all of them.
+-        let start = Instant::now();
+-        let devices: Vec<Device> = std::thread::scope(|scope| {
+-            let handles: Vec<_> = paths
+-                .iter()
+-                .map(|path| scope.spawn(move || open_keyboard(path)))
+-                .collect();
+-            handles
+-                .into_iter()
+-                .filter_map(|handle| handle.join().ok().flatten())
+-                .collect()
+-        });
+-        tracing::debug!(
+-            elapsed_ms = start.elapsed().as_millis() as u64,
+-            scanned = paths.len(),
+-            "modifier_guard: scanned input devices"
+-        );
+-
+         if devices.is_empty() {
+             tracing::debug!("modifier_guard: no readable keyboard devices, disabling");
+             Self::Disabled
+@@ -116,12 +147,15 @@
+         let Self::Active { devices } = self else {
+             return false;
+         };
+-        for device in devices.iter_mut() {
++        for device in devices.iter() {
+             // EVIOCGKEY returns the current pressed-key bitmap; cheap and does
+             // not consume queued events.
+             let state: AttributeSet<Key> = match device.get_key_state() {
+                 Ok(s) => s,
+-                Err(_) => continue,
++                Err(_) => {
++                    STALE.store(true, Ordering::SeqCst);
++                    continue;
++                }
+             };
+             if MODIFIER_KEYS.iter().any(|k| state.contains(*k)) {
+                 return true;

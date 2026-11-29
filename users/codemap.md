@@ -7,15 +7,16 @@ User-scoped Nix modules for this repository. This subtree assembles per-user sys
 ## Design Patterns/Structure
 
 - Profile-oriented layout: the primary profile contains a shared system module plus machine-specific hardware/module fragments.
-- Home Manager is split from NixOS system config: `hm.nix` files define user environment, while `user.nix` / `wsl.nix` define system-level state.
-- Declarative composition via `lib.mkMerge` and `lib.mkIf` to layer common, desktop, and laptop settings.
+- Home Manager is split from NixOS system config: `hm-base.nix` defines shell and development state, `hm-desktop.nix` defines graphical state, and `hm.nix` combines both for always-graphical hosts.
+- Declarative composition via `lib.mkMerge` and `lib.mkIf` layers common, graphical, desktop-host, and laptop settings.
 - Generated hardware config files are kept alongside the profile that consumes them.
 
 ## Data & Control Flow
 
 - The primary profile module imports the selected hardware configuration based on `machine`.
-- Common packages/services are applied first, then desktop- or laptop-specific overlays are conditionally merged.
-- Home Manager files consume repo-local dotfiles and shared HM modules, then add user packages and desktop integration.
+- Common server packages and services are applied first. The `profiles.graphical.enable` option adds the display, audio, portal, gaming, and GUI layers.
+- The physical desktop keeps GPU compute, Docker, SSH, and networking in its default headless boot. Its NixOS specialisation adds the graphical NixOS and Home Manager modules.
+- Home Manager files consume repo-local dotfiles and shared HM modules, then add either base user tooling or desktop integration.
 - The `remote` profile only wires minimal shell/dev tooling and user-session settings.
 
 ## Integration Points

@@ -21,6 +21,20 @@ Available public-safe outputs:
 - `nixosConfigurations.wsl`
 - `homeConfigurations.ubuntu`
 
+## Desktop host boot modes
+
+The `desktop` host boots into headless server mode by default. It starts SSH, Docker, networking, and the AMD GPU compute stack without starting a display manager or graphical session. GRUB waits five seconds before choosing this entry.
+
+Select the `desktop` specialisation in GRUB to start greetd and the Hyprland desktop. This choice applies to that boot only. The next unattended reboot returns to server mode.
+
+Install both boot modes without changing the currently running session:
+
+```bash
+sudo nixos-rebuild boot --flake .#desktop
+```
+
+The server profile includes Mesa/Vulkan, ROCm OpenCL, `rocminfo`, `clinfo`, and `amdgpu_top`. The primary user belongs to the `video` and `render` groups so SSH sessions can access `/dev/dri` and `/dev/kfd`.
+
 ## Remote Home Manager
 
 On a multi-user Nix installation, configure the Numtide cache in the Nix daemon before the first build:

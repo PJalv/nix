@@ -1,6 +1,7 @@
 { pkgs, lib, machine ? "desktop", inputs, dotfilesDir, ... }:
 
 let
+  voxtype = import ../pkgs/voxtype.nix {inherit pkgs inputs;};
 in
 {
 
@@ -109,11 +110,11 @@ in
         return-type = "json";
       };
       "custom/voice_typer" = {
-        exec = "${inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.voxtype}/bin/voxtype status --follow --format json --extended";
+        exec = "${voxtype}/bin/voxtype status --follow --format json --extended";
         format = "{}";
         return-type = "json";
         tooltip = true;
-        on-click = "voxtype record toggle";
+        on-click = "${voxtype}/bin/voxtype record toggle";
       };
       "custom/power_menu" = {
         format = "⏻ ";

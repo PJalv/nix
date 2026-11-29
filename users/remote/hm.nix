@@ -1,12 +1,11 @@
 {
-  config,
   pkgs,
   lib,
   username ? "remote",
-  inputs,
   ...
-}: let
-in {
+}: {
+  aiAgents.enable = true;
+
   home.username = username;
   home.homeDirectory = "/home/${username}";
   home.packages = with pkgs; [
@@ -23,7 +22,6 @@ in {
     llvmPackages_20.clang-tools
     btop
     bat
-    nodejs
     jq
     tmux
     pay-respects
@@ -31,8 +29,6 @@ in {
     alejandra
     tree-sitter
     git-repo
-    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode
-    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex
   ];
   imports = [../../hm/zsh.nix ../../hm/starship.nix];
 

@@ -1,0 +1,11 @@
+diff --git a/src/transcribe/whisper.rs b/src/transcribe/whisper.rs
+--- a/src/transcribe/whisper.rs
++++ b/src/transcribe/whisper.rs
+@@ -136,6 +136,7 @@ impl WhisperTranscriber {
+         params.set_print_progress(false);
+         params.set_print_realtime(false);
+         params.set_print_timestamps(false);
++        params.set_no_timestamps(true);
+ 
+         // Improve transcription quality
+         params.set_suppress_blank(true);

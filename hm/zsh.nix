@@ -162,18 +162,11 @@
       _nix_private_rebuild() {
         local action="$1"
         local target="''${2:-desktop}"
-        local private_input="''${3:-github:PJalv/nix-private}"
-        local token
+        local private_input="''${3:-git+ssh://git@git.pjalv.com:2221/PJalv/nix-private.git}"
+        local ssh_opts="-i $HOME/.ssh/id_ed25519 -i $HOME/.ssh/id_rsa -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
 
-        if ! command -v gh >/dev/null 2>&1; then
-          print -u2 "gh is required to read the GitHub token for private flake access"
-          return 127
-        fi
-
-        token="$(gh auth token)" || return $?
-
-        sudo env "NIX_CONFIG=access-tokens = github.com=$token" \
-          nixos-rebuild "$action" --flake ".#$target" \
+        sudo env "NIX_SSHOPTS=$ssh_opts" \
+          nixos-rebuild "$action" --flake "/etc/nixos#$target" \
           --override-input private "$private_input"
       }
 
@@ -184,6 +177,26 @@
       nixswitch-private() {
         _nix_private_rebuild switch "$@"
       }
+
+      nixupdate-ai() {
+        nix flake update nix-ai --flake /etc/nixos
+      }
+
+      # Install the headless parent as the next boot default while also building
+      # its Hyprland specialisation.  Do not use `nixos-rebuild switch` here:
+      # switching to the headless parent stops greetd and therefore terminates
+      # the Hyprland session that greetd owns.
+      nixupdate() {
+        local config_root="/etc/nixos"
+        local message="''${1:-Tweak}"
+
+        git -C "$config_root" add --all || return $?
+        if ! git -C "$config_root" diff --cached --quiet; then
+          git -C "$config_root" commit -m "$message" || return $?
+        fi
+
+        _nix_private_rebuild boot desktop
+      }
     '';
     shellAliases = {
       cd = "z";
@@ -192,11 +205,6 @@
       c = "clear";
       cat = "bat";
 
-      # Single pi: the t3code-nightly wrapped build (pi-copilot 0.84.2) which
-      # pins subagents + mcp-adapter; avoids installing a raw pi-copilot that
-      # would also load ~/.pi/agent packages and conflict with t3code's pins.
-      pi = "${inputs.t3code-nightly.packages.${pkgs.stdenv.hostPlatform.system}.pi}/bin/pi";
-
       find_remote = "nix-shell -p android-tools && adb exec-out am start -a android.intent.action.VIEW -d -n com.nvidia.remotelocator/.ShieldRemoteLocatorActivity";
 
       pbc = "wl=copy";
@@ -204,11 +212,12 @@
       nix-shell = "nix-shell --run $SHELL";
 
       nixedit = "cd /etc/nixos && nvim .";
-      nixupdate = "git stage . && git commit -m 'Tweak' && sudo nixos-rebuild switch";
       nixbuild-desktop = "nixbuild-private desktop";
       nixswitch-desktop = "nixswitch-private desktop";
       nixbuild-laptop = "nixbuild-private laptop";
       nixswitch-laptop = "nixswitch-private laptop";
+      nixbuild-server = "nixbuild-private pjalv-server";
+      nixswitch-server = "nixswitch-private pjalv-server";
       docker = "docker";
     };
   };

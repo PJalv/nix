@@ -3,10 +3,15 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Update the desktop kernel and firmware without moving the older
+    # application/Home Manager stack. Keep Mesa on the application package set.
+    gpu-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    hokum.url = "github:anomalyco/hokum";
 
     spicetify-nix.url = "github:Gerg-L/spicetify-nix";
     nixos-wsl.url = "github:nix-community/NixOS-WSL/main";
@@ -27,33 +32,20 @@
       url = "github:fufexan/nix-gaming";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    llm-agents.url = "github:numtide/llm-agents.nix";
-    mex = {
-      url = "github:PJalv/mex";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     zen-browser = {
       url = "github:youwen5/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    t3code-nightly.url = "github:PJalv/t3code-nightly-flake";
-    pi-copilot = {
-      url = "git+ssh://git@git.pjalv.com:2221/PJalv/pi-copilot.git";
-      inputs.nixpkgs.follows = "nixpkgs";
-      # Use the system's already-working llm-agents input (same rev + nixpkgs)
-      # instead of the separate copy pinned inside the pi-copilot flake, so pi
-      # builds against the exact nixpkgs the rest of home.packages uses.
-      inputs.llm-agents_nix.follows = "llm-agents";
-    };
-    ketch = {
-      url = "github:PJalv/ketch/nix-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+
+    # Shared AI coding agents, T3 Code, MCP, and server automation modules.
+    nix-ai.url = "github:PJalv/nix-ai";
+
     private = {
       # Public-safe defaults live in private.template. Override this input with a
-      # private flake for real host names, network topology, backup targets, and
-      # identity values:
-      #   nixos-rebuild switch --flake .#desktop --override-input private github:OWNER/nix-private
+      # private flake for real host names, hardware configs, network topology,
+      # backup targets, private Forgejo inputs (pi-copilot), and git identity:
+      #   nixos-rebuild switch --flake .#desktop \
+      #     --override-input private git+ssh://git@git.pjalv.com:2221/PJalv/nix-private.git
       url = "path:./private.template";
       inputs.nixpkgs.follows = "nixpkgs";
     };
@@ -63,6 +55,7 @@
     nixpkgs,
     home-manager,
     nixos-wsl,
+    nix-ai,
     private,
     ...
   } @ inputs: let
@@ -80,7 +73,11 @@
       home-manager.useGlobalPkgs = true;
       home-manager.useUserPackages = true;
       home-manager.users.${username} = {
-        imports = [homeModule privateHomeModule];
+        imports = [
+          nix-ai.homeManagerModules.default
+          homeModule
+          privateHomeModule
+        ];
       };
       home-manager.extraSpecialArgs = mkSpecialArgs {inherit machine username;};
     };
@@ -105,6 +102,7 @@
         modules =
           extraModules
           ++ [
+            nix-ai.nixosModules.default
             ./users/primary/user.nix
             privateSystemModule
             home-manager.nixosModules.home-manager
@@ -115,14 +113,17 @@
     nixosConfigurations = {
       desktop = mkNixosSystem {
         machine = "desktop";
-        homeModule = ./users/primary/hm.nix;
+        homeModule = ./users/primary/hm-base.nix;
         extraModules = [
+          ./modules/desktop-specialisation.nix
           ./modules/dotfiles.nix
           ./modules/optimization.nix
           ./modules/gaming.nix
           ./modules/pi-backup.nix
           ./modules/work-ip-publisher.nix
           ./modules/binderfs.nix
+          ./modules/pppoe-server.nix
+          ./modules/l2tp-pptp-server.nix
           {networking.hostName = "desktop";}
         ];
       };
@@ -138,25 +139,51 @@
         ];
       };
 
+      pjalv-server = let
+        machine = "server";
+        username = usernameFor machine;
+      in
+        nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          specialArgs = mkSpecialArgs {inherit machine username;};
+          modules = [
+            ./modules/optimization.nix
+            ./modules/flake-input-gcroots.nix
+            nix-ai.nixosModules.default
+            ./users/primary/server.nix
+            privateSystemModule
+            home-manager.nixosModules.home-manager
+            (mkHomeManager {
+              inherit machine username;
+              homeModule = ./users/primary/hm-base.nix;
+            })
+          ];
+        };
+
       wsl = let
         machine = "wsl";
         username = usernameFor machine;
-      in nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        specialArgs = mkSpecialArgs {inherit machine username;};
-        modules = [
-          nixos-wsl.nixosModules.default
-          {
-            system.stateVersion = "24.05";
-            wsl.enable = true;
-            wsl.defaultUser = username;
-          }
-          ./users/primary/wsl.nix
-          privateSystemModule
-          home-manager.nixosModules.home-manager
-          (mkHomeManager {inherit machine username; homeModule = ./users/remote/hm.nix;})
-        ];
-      };
+      in
+        nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          specialArgs = mkSpecialArgs {inherit machine username;};
+          modules = [
+            nixos-wsl.nixosModules.default
+            nix-ai.nixosModules.default
+            {
+              system.stateVersion = "24.05";
+              wsl.enable = true;
+              wsl.defaultUser = username;
+            }
+            ./users/primary/wsl.nix
+            privateSystemModule
+            home-manager.nixosModules.home-manager
+            (mkHomeManager {
+              inherit machine username;
+              homeModule = ./users/remote/hm.nix;
+            })
+          ];
+        };
     };
 
     homeConfigurations = let
@@ -165,7 +192,11 @@
     in {
       ${username} = home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
-        modules = [./users/remote/hm.nix privateHomeModule];
+        modules = [
+          nix-ai.homeManagerModules.default
+          ./users/remote/hm.nix
+          privateHomeModule
+        ];
         extraSpecialArgs = {
           inherit username dotfilesDir inputs;
         };

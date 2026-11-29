@@ -53,7 +53,6 @@ in {
         "wl-paste --type text --watch cliphist store # Stores only text data"
         "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
         "wl-paste --type image --watch cliphist store # Stores only image data"
-        "mako"
         "macro_go 'chromium' '.spotify-wrapped'"
         "sleep 1 && waybar"
       ];
@@ -76,6 +75,8 @@ in {
         disable_hyprland_logo = true;
         always_follow_on_dnd = true;
         middle_click_paste = false;
+        # Allow application activation requests, including notification clicks.
+        focus_on_activate = true;
       };
 
       dwindle = {preserve_split = true;};

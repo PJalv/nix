@@ -5,21 +5,27 @@
 
   outputs = {...}: {
     usernames = {
-      desktop = "pjalv";
-      laptop = "pjalv";
-      wsl = "pjalv";
+      desktop = "user";
+      laptop = "user";
+      server = "user";
+      wsl = "user";
     };
 
-    nixosModules.default = {lib, machine ? "desktop", username ? "user", ...}: {
+    nixosModules.default = {
+      lib,
+      machine ? "desktop",
+      username ? "user",
+      ...
+    }: {
       imports = [./hosts/${machine}.nix];
 
-      users.users.${username}.description = lib.mkDefault "PJalv";
+      users.users.${username}.description = lib.mkDefault "NixOS User";
     };
 
     homeManagerModules.default = {lib, ...}: {
       programs.git.settings = {
-        user.name = lib.mkForce "Jorge Luis Suarez";
-        user.email = lib.mkForce "jorge.suarez@tp-link.com";
+        user.name = lib.mkDefault "NixOS User";
+        user.email = lib.mkDefault "user@example.invalid";
       };
     };
   };

@@ -1,41 +1,41 @@
-{ pkgs, ... }: {
+{ ... }: {
   programs.kitty = {
     enable = true;
-
-    theme = "Catppuccin-Mocha";
+    themeFile = "Catppuccin-Mocha";
 
     font = {
-      name = "FiraCode Nerd Font";
-      size = 11;
+      name = "FiraCode Nerd Font Mono";
+      size = 12.5;
     };
 
     settings = {
-      confirm_os_window_close = 1;
       background_opacity = "0.94";
-      scrollback_lines = 10000;
-      enable_audio_bell = false;
-      mouse_hide_wait = 60;
+      hide_window_decorations = true;
+      confirm_os_window_close = 0;
+      paste_actions = "no-op";
 
-      ## Tabs
-      tab_title_template = "{index}";
+      # Match Ghostty's bottom tabs and the GTK styling in ghostty.nix.
+      tab_bar_edge = "bottom";
+      tab_bar_style = "separator";
+      tab_separator = " │ ";
+      tab_title_template = "{title}";
       active_tab_font_style = "normal";
       inactive_tab_font_style = "normal";
-      tab_bar_style = "powerline";
-      tab_powerline_style = "angled";
-      active_tab_foreground = "#FBF1C7";
-      active_tab_background = "#7C6F64";
-      inactive_tab_foreground = "#FBF1C7";
-      inactive_tab_background = "#3C3836";
+      active_tab_foreground = "#ffffff";
+      active_tab_background = "#2d2d2d";
+      inactive_tab_foreground = "#9ca3af";
+      inactive_tab_background = "#1a1a1a";
+      tab_bar_background = "#0a0a0a";
+
+      # Kitty has no direct equivalent of Ghostty's inactive-split opacity
+      # or GTK tab font size, padding, and translucent tab-bar background.
     };
 
     keybindings = {
-      ## Tabs
-      "shift+alt+h" = "previous_tab";
-      "shift+alt+l" = "next_tab";
-
-      ## Unbind
-      "ctrl+shift+left" = "no_op";
-      "ctrl+shift+right" = "no_op";
+      "ctrl+shift+j" = "remote_control scroll-window 0.7p";
+      "ctrl+shift+k" = "remote_control scroll-window 0.7p-";
+      "alt+shift+h" = "previous_tab";
+      "alt+shift+l" = "next_tab";
     };
   };
 }

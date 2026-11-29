@@ -1,0 +1,60 @@
+name "Tokyonight Compact"
+
+tokens {
+    width 360
+    radius 12
+    padding 14
+    gap 10
+    spacing 8
+    badge-radius 8
+    icon-size 28
+    font "sans"
+    font-size 13
+    title-weight 600
+    mark "icon"
+    shadow "soft"
+    enter "slide"
+    motion 0.28 0.04
+}
+
+tokens "dark" {
+    fill "#1a1b26"
+    text "#c0caf5"
+    muted "#a9b1d6"
+    faint "#737aa2"
+    border 1 "#414868"
+    accent "#7aa2f7"
+}
+
+tokens "light" {
+    fill "#e1e2e7"
+    text "#343b58"
+    muted "#4c505e"
+    faint "#6172b0"
+    border 1 "#b4b5b9"
+    accent "#2e7de9"
+}
+
+template "card" {
+    row gap=8 align="center" {
+        text "{source}" size=10 weight=550 color="faint" lines=1 grow=#true
+        icon size=20 radius=5
+    }
+    row gap=10 align="start" {
+        if "image" { image width=32 height=32 radius=8 }
+        col gap=4 grow=#true {
+            if "summary" { text "{summary}" weight="title" lines=2 }
+            if "body" { text "{body}" color="muted" lines=3 }
+            if "value" { progress }
+        }
+        close size=18
+    }
+    actions
+}
+
+rule urgency="critical" {
+    tokens {
+        accent "#f7768e"
+        border 1 "#f7768e"
+    }
+}

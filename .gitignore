@@ -16,3 +16,7 @@ repomix-output.txt
 
 # Local cartography state
 .slim/
+
+# Local Playwright MCP scratch output and per-host hardware files (live in nix-private)
+.playwright-mcp/
+hardware-configuration.nix

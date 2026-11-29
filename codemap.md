@@ -15,18 +15,18 @@ NixOS flake for desktop, laptop, WSL, and standalone remote Home Manager use. Th
 ## Design
 
 - **Flake composition root**: `flake.nix` passes `machine`, `username`, `dotfilesDir`, and `inputs` through `specialArgs` / `extraSpecialArgs`, letting downstream NixOS and Home Manager modules branch on host context without duplicating whole configurations.
-- **Profile layering**: Shared system config lives under `users/primary/user.nix`; machine-specific concerns are selected by the `machine` argument, hardware profile files, and the overridable private flake.
+- **Profile layering**: Shared system config lives under `users/primary/user.nix`; machine-specific concerns are selected by the `machine` argument, hardware profile files, and the overridable private flake. The physical desktop provides a headless compute parent and a graphical NixOS `desktop` specialisation. GRUB remembers the last selected entry.
 - **One module per concern**: `modules/` and `hm/` are organized into focused Nix modules for backup, gaming, optimization, Hyprland, Waybar, terminals, shell, browser, theming, and media tools.
-- **Pinned external assets**: The flake fetches fixed external sources and passes `dotfilesDir`; individual modules also pin sources for specific tools/assets where needed.
+- **Pinned external assets**: The flake fetches fixed external sources and passes `dotfilesDir`; individual modules also pin sources for specific tools/assets where needed. A separate `gpu-nixpkgs` stable input supplies the desktop's 6.18-series kernel and firmware without updating the application package set. The 64/32-bit Mesa drivers stay on the application package set for glibc compatibility.
 - **Local package island**: `pkgs/` contains package-specific derivations and patch sets, currently centered on `stremio-linux-shell`.
 
 ## Flow
 
 1. Nix evaluates `flake.nix` and resolves locked inputs from `flake.lock`.
-2. A selected output (`desktop`, `laptop`, `wsl`, or `homeConfigurations.ubuntu`) imports the relevant system, private overlay, and Home Manager modules.
+2. A selected output (`desktop`, `laptop`, `wsl`, or `homeConfigurations.ubuntu`) imports the relevant system, private overlay, and Home Manager modules. The `desktop` output adds `modules/desktop-specialisation.nix`, while its parent configuration uses only the base Home Manager profile.
 3. `specialArgs` propagate machine/user context and external inputs into modules.
-4. NixOS modules configure system services, hardware integration, gaming/runtime support, backups, optimization, and user accounts.
-5. Home Manager modules configure the user session, shell, Wayland desktop, theming, browser, terminals, status bar, launcher, and application integrations.
+4. NixOS modules configure system services, hardware integration, gaming/runtime support, backups, optimization, and user accounts. On the desktop host, `profiles.graphical.enable` separates headless compute services from the local desktop.
+5. Home Manager configures shell and development tools in both desktop-host boot modes. The graphical specialisation adds Hyprland, theming, browsers, terminals, and desktop applications.
 6. Local packages and pinned external sources are built or referenced as needed, then exposed through system or user package lists.
 
 ## Repository Directory Map
