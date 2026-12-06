@@ -153,7 +153,8 @@ in {
           grub = {
             enable = true;
             device = "nodev";
-            useOSProber = true;
+            # Windows was removed on 2026-12-06; nothing left for os-prober to find.
+            useOSProber = false;
             efiSupport = true;
           };
           efi = {
@@ -260,11 +261,13 @@ in {
       };
 
       boot = {
-        extraModulePackages = with config.boot.kernelPackages; [v4l2loopback];
-        extraModprobeConfig = ''
+        extraModulePackages = lib.optionals (config.boot.kernelPackages ? v4l2loopback) [
+          config.boot.kernelPackages.v4l2loopback
+        ];
+        extraModprobeConfig = lib.mkIf (config.boot.kernelPackages ? v4l2loopback) ''
           options v4l2loopback devices=1 video_nr=1 card_label="OBS Cam" exclusive_caps=1
         '';
-        kernelModules = ["v4l2loopback"];
+        kernelModules = lib.optionals (config.boot.kernelPackages ? v4l2loopback) ["v4l2loopback"];
       };
 
       programs = {

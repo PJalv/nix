@@ -40,6 +40,20 @@
     # Shared AI coding agents, T3 Code, MCP, and server automation modules.
     nix-ai.url = "github:PJalv/nix-ai";
 
+    # Prebuilt, CachyOS-signed kernel and systemd-boot entry for Easy Anti-Cheat Linux v2.
+    nix-cachyos-kernel.url = "github:nonetrix/nix-cachyos-kernel-eac";
+    # Newer Heroic (>= 2.22.4, needed for Fortnite EAC v2) and GE-Proton without
+    # moving the rest of the desktop package set. Used only by modules/cachyos-eac.nix.
+    gaming-nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # Epic's Linux EAC helper (EasyAntiCheat_EOS_Setup 0.1.7), captured from a
+    # Fortnite launch. Kept outside the repo; it must not be committed. After
+    # replacing the binary, run `nix flake update eacSetup`.
+    eacSetup = {
+      url = "path:/home/pjalv/eac-setup/service";
+      flake = false;
+    };
+
     private = {
       # Public-safe defaults live in private.template. Override this input with a
       # private flake for real host names, hardware configs, network topology,
@@ -116,6 +130,7 @@
         homeModule = ./users/primary/hm-base.nix;
         extraModules = [
           ./modules/desktop-specialisation.nix
+          ./modules/cachyos-eac.nix
           ./modules/dotfiles.nix
           ./modules/optimization.nix
           ./modules/gaming.nix
