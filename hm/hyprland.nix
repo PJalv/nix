@@ -251,6 +251,12 @@ in {
         "match:class ^(com.github.hluk.copyq)$, float 1"
         "match:class ^(com.github.hluk.copyq)$, size 422 652"
 
+        # Fortnite: tell the game it is fullscreen, but keep the window
+        # maximized (internal state 1) so it stays below Waybar. Ignore the
+        # game's own fullscreen requests so it cannot cover the bar again.
+        "match:class ^(fortniteclient-win64-shipping\\.exe)$, fullscreen_state 1 2"
+        "match:class ^(fortniteclient-win64-shipping\\.exe)$, suppress_event fullscreen"
+
         # "suppressevent maximize" # Removed in v0.53 - need new syntax
       ];
     };
