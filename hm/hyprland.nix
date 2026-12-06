@@ -29,6 +29,59 @@
     echo "KWallet Secret Service did not become ready; refusing to start Chrome with an ephemeral encryption key" >&2
     exit 1
   '';
+
+  # Ctrl+Space toggles Voxtype dictation (desktop only). Also used by the game
+  # focus listener below to remove and restore the bind.
+  voxtypeBind = "CTRL, SPACE, exec, voxtype record toggle";
+
+  # Game mode while a game window has focus: normal Caps Lock / Escape and no
+  # Voxtype bind (Hyprland would swallow Ctrl+Space). Everywhere else:
+  # caps:swapescape and the Voxtype bind. Follows Hyprland's event socket
+  # (activewindow>>CLASS,TITLE) and changes things only when the mode changes.
+  gameFocusMode = pkgs.writeShellApplication {
+    name = "hypr-game-focus-mode";
+    runtimeInputs = [pkgs.socat pkgs.hyprland pkgs.gnused];
+    text = ''
+      sock="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+      mode=""
+      set_mode() {
+        [ "$1" = "$mode" ] && return
+        mode="$1"
+        # Unbind first in both modes so the bind can never be added twice.
+        hyprctl keyword unbind CTRL,SPACE >/dev/null
+        if [ "$mode" = game ]; then
+          hyprctl keyword input:kb_options "" >/dev/null
+        else
+          hyprctl keyword input:kb_options caps:swapescape >/dev/null
+          hyprctl keyword bind "${voxtypeBind}" >/dev/null
+        fi
+      }
+      apply_for() {
+        case "''${1,,}" in
+          fortniteclient-win64-shipping.exe | steam_app_*) set_mode game ;;
+          *) set_mode normal ;;
+        esac
+      }
+      active_class() {
+        hyprctl activewindow | sed -n 's/^[[:space:]]*class: //p'
+      }
+      # Apply once for whatever already has focus, then follow focus changes.
+      apply_for "$(active_class)"
+      socat -U - UNIX-CONNECT:"$sock" | while IFS= read -r line; do
+        case "$line" in
+          activewindow\>\>*)
+            class="''${line#activewindow>>}"
+            apply_for "''${class%%,*}"
+            ;;
+          configreloaded\>\>*)
+            # A reload restores the config's options and binds; re-apply.
+            mode=""
+            apply_for "$(active_class)"
+            ;;
+        esac
+      done
+    '';
+  };
 in {
   wayland.windowManager.hyprland = {
     enable = true;
@@ -179,7 +232,7 @@ in {
         "$mainMod,code:117, exec, pactl set-sink-mute @DEFAULT_SINK@ toggle"
       ] ++ lib.optionals (machine == "desktop") [
         # Press Ctrl+Space once to start dictation and again to stop.
-        "CTRL, SPACE, exec, voxtype record toggle"
+        voxtypeBind
       ];
 
       # mouse binding
@@ -218,6 +271,7 @@ in {
       desktopConfig = ''
         exec-once=[workspace 1 silent] ${chromeWithKWallet}
         exec-once=[workspace 9 silent] vesktop & hyprctl dispatch workspace 9
+        exec-once=${gameFocusMode}/bin/hypr-game-focus-mode
       '';
     in ''
       ${
