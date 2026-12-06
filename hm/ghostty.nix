@@ -16,6 +16,8 @@
     gtk-titlebar = false
     gtk-tabs-location = bottom
     confirm-close-surface = false
+    # Avoid Linux io_uring io_cqring_wait inflating kernel IO PSI while idle.
+    async-backend = epoll
 
     keybind = ctrl+shift+j=scroll_page_fractional:0.7
     keybind = ctrl+shift+k=scroll_page_fractional:-0.7
